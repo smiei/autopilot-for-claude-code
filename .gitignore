@@ -8,3 +8,4 @@ watchdog.vbs
 log*.txt
 sessions/
 node_modules/
+CLAUDE.md
