@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- `pingCeiling` defaults to 100: with a large context a skipped keep-alive made the resume rebuild the whole cache, which cost the new window far more than the pings would have.
+
 ## 1.0.0
 
 First public version.

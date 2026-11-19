@@ -1,7 +1,7 @@
 {
   "stopAt": 90,
   "weeklyStopAt": 90,
-  "pingCeiling": 95,
+  "pingCeiling": 100,
   "pingLeadMin": 5,
   "cacheTtlMin": 60,
   "resumeGraceSec": 90,

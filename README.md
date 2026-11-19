@@ -30,7 +30,7 @@ A real run on a Pro plan went like this:
 
 A second ping was not needed, because the cache outlived the reset. In a test with an 84k-token context, a keep-alive cost 3 output tokens: 83,804 tokens came from the cache and 321 were written.
 
-Pings happen only if the cache would expire before the reset, and only while the 5-hour usage stays below 95 %. The cost of the first ping is measured and used for that check.
+Pings happen only if the cache would expire before the reset. A ping reads the whole context from the cache, so it costs more the larger the context is (about 1 % of the 5-hour limit at 640k tokens); a cold rebuild after the reset costs much more, so pings continue up to 100 % by default. Set `pingCeiling` lower to keep a reserve; the cost of the first ping is measured and used for that check.
 
 ## Requirements
 
@@ -122,7 +122,7 @@ Only sessions that ran `/autopilot` are affected: in every other session the hoo
 | Key | Default | Meaning |
 |---|---|---|
 | `stopAt` / `weeklyStopAt` | 90 | pause threshold in % of the 5-hour / weekly limit |
-| `pingCeiling` | 95 | no keep-alive pings once usage plus the measured ping cost would exceed this |
+| `pingCeiling` | 100 | no keep-alive pings once usage plus the measured ping cost would exceed this. Lower it only if you want to keep a reserve during a pause: a skipped ping means the whole context is rebuilt cold after the reset, which costs the new window far more than the ping. |
 | `pingLeadMin` / `cacheTtlMin` | 5 / 60 | ping this many minutes before the cache expires / cache TTL (subscriptions get 1 h) |
 | `resumeGraceSec` | 90 | wait this long after the reset before resuming |
 | `permissionMode` | `auto` | permission mode for watchdog restarts |

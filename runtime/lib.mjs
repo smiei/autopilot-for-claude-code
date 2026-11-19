@@ -21,7 +21,7 @@ export const ACTIVE_PHASES = ["running", "paused", "hard_stopped"];
 export const CLI = `node "${AP_HOME.split(path.sep).join("/")}/autopilot.mjs"`;
 
 const DEFAULTS = {
-  stopAt: 90, weeklyStopAt: 90, pingCeiling: 95, pingLeadMin: 5, cacheTtlMin: 60,
+  stopAt: 90, weeklyStopAt: 90, pingCeiling: 100, pingLeadMin: 5, cacheTtlMin: 60,
   resumeGraceSec: 90, defaultPingCost: 1.0, maxSleepHours: 5.4, pauseStyle: "deny-then-brake",
   cleanupPorts: null, permissionMode: "auto", claudeExe: path.join(os.homedir(), ".local", "bin", "claude.exe"),
   maxRelaunchesPerWindow: 3, stallMinutes: 20, checkpointsToKeep: 20, maxNoProgress: 3, notify: true, remoteControl: true,
