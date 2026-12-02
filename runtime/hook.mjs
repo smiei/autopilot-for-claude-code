@@ -115,6 +115,9 @@ try {
         const isRateLimit = err ? /rate_limit/i.test(err) : /rate_limit/i.test(JSON.stringify(input));
         const permanent = /authentication|billing|model_not_found|invalid_request/i.test(err);
         lib.log(`STOPFAILURE ${sid}: ${err || "?"} ${String(input.last_assistant_message || "").slice(0, 200)}`);
+        // A finished, held or attention-needing session is ordinary Claude Code again: hitting a limit
+        // there must not turn it back into a paused autopilot (which would deny tools until the reset).
+        if (!lib.ACTIVE_PHASES.includes(st.phase)) break;
         if (permanent && st.phase === "running") {
           // Waking again would fail the same way; the user has to fix login, credits or the model.
           lib.updateState(sid, (s) => { s.phase = "needs_attention"; s.attentionReason = `API error ${err}`; });

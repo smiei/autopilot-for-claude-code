@@ -316,6 +316,7 @@ export function notify(cfg, title, text) {
 // ---------- pause transition (shared by PreToolUse, Stop and StopFailure) ----------
 export function enterPause(sid, cfg, ls, source, cwd, phase = "paused") {
   const res = updateState(sid, (st) => {
+    if (!ACTIVE_PHASES.includes(st.phase)) return { transitioned: false, st }; // done/held/off/needs_attention stay as they are
     if (st.phase === "paused" || st.phase === "hard_stopped") {
       st.denyCount = (st.denyCount || 0) + 1;
       if (phase === "hard_stopped") st.phase = "hard_stopped";
