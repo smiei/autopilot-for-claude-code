@@ -14,7 +14,7 @@ try {
   const lib = await import("./lib.mjs");
   const sid = j.session_id;
   const rl = j.rate_limits;
-  if (rl) lib.mergeUsage(rl, sid);
+  if (rl) lib.mergeUsage(rl, sid, j.cost?.total_api_duration_ms);
   lib.markSeen(sid, j.workspace?.current_dir || j.cwd);
 
   const cfg = lib.loadConfig();

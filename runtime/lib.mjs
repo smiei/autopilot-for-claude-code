@@ -85,18 +85,34 @@ export function withLock(name, fn) {
 }
 
 // ---------- usage (written by the status line, read by everything else) ----------
-// Rate limits are account-wide. Several sessions may report them; within one window the highest
-// percentage is the freshest (usage only grows), a later resets_at means a newer window.
-export function mergeUsage(rateLimits, sid) {
+// Rate limits are account-wide. Several sessions may report them, and an idle session keeps repeating
+// the values of its last API response. So a report only counts as fresh when the session's total API
+// time changed since its previous report (a new response arrived): a fresh report replaces the stored
+// values even when they are lower, which is how an early reset (e.g. a free one) gets through. A stale
+// report may only raise the value within a window; a later resets_at always means a newer window.
+export function mergeUsage(rateLimits, sid, apiMs) {
   if (!rateLimits || typeof rateLimits !== "object") return;
   withLock("usage", () => {
     const cur = readJson(USAGE_FILE, {}) || {};
+    const seen = cur.apiMs || {};
+    const prevMs = sid ? seen[sid]?.ms : undefined;
+    const fresh = typeof apiMs === "number" && typeof prevMs === "number" && apiMs !== prevMs;
     let changed = false;
+    if (sid && typeof apiMs === "number" && apiMs !== prevMs) {
+      seen[sid] = { ms: apiMs, at: now() };
+      for (const k of Object.keys(seen)) if (now() - (seen[k].at || 0) > 2 * 86400) delete seen[k];
+      cur.apiMs = seen;
+      changed = true;
+    }
     for (const w of ["five_hour", "seven_day"]) {
       const inc = rateLimits[w];
       if (!inc || typeof inc.used_percentage !== "number" || typeof inc.resets_at !== "number") continue;
       const e = cur[w];
-      if (!e || inc.resets_at > e.resets_at + 60) {
+      if (fresh && e && (inc.used_percentage < e.used || inc.resets_at < e.resets_at - 60)) {
+        log(`usage ${w} reset early: ${e.used} % -> ${inc.used_percentage} % (reported fresh by ${sid})`);
+        cur[w] = { used: inc.used_percentage, resets_at: inc.resets_at, seenAt: now(), sid };
+        changed = true;
+      } else if (!e || inc.resets_at > e.resets_at + 60) {
         cur[w] = { used: inc.used_percentage, resets_at: inc.resets_at, seenAt: now(), sid };
         changed = true;
       } else if (Math.abs(inc.resets_at - e.resets_at) <= 60 && inc.used_percentage > e.used) {

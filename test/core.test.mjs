@@ -8,9 +8,9 @@ import { setup, ok, finish, now, sleep } from "./helpers.mjs";
 const t = setup("core");
 const SID = "test-0000-1111";
 const hook = (ev, extra = {}) => t.run("hook.mjs", [ev], { session_id: SID, cwd: t.repo, hook_event_name: ev, ...extra });
-const status = (used, resetsIn) => t.run("statusline.mjs", [], {
+const status = (used, resetsIn, apiMs = Date.now()) => t.run("statusline.mjs", [], {
   session_id: SID, cwd: t.repo, model: { display_name: "Test", id: "claude-test" }, context_window: { used_percentage: 12 },
-  cost: { total_api_duration_ms: Date.now() },
+  cost: { total_api_duration_ms: apiMs },
   rate_limits: { five_hour: { used_percentage: used, resets_at: now() + resetsIn }, seven_day: { used_percentage: 20, resets_at: now() + 86400 * 3 } },
   prompt_cache: { warm: true, ttl: "1h", expires_at: now() + 3600 },
 });
@@ -18,11 +18,30 @@ const usage = () => JSON.parse(fs.readFileSync(path.join(t.ap, "usage.json"), "u
 
 try {
   // a. status line and usage merge
-  let r = status(50, 600);
+  let r = status(50, 600, 1000);
   ok(r.status === 0 && /5h 50%/.test(r.stdout), `status line prints usage: "${r.stdout}"`);
   ok(usage().five_hour.used === 50, "usage.json written");
-  status(40, 600);
-  ok(usage().five_hour.used === 50, "a lower value in the same window is ignored");
+  status(40, 600, 1000);
+  ok(usage().five_hour.used === 50, "a lower value in the same window from a stale report is ignored");
+
+  // a2. early reset (e.g. a free weekly reset): same resets_at, lower value, reported after a new response
+  {
+    const rs = now() + 86400 * 3;
+    const weekly = (sid, used, apiMs) => t.run("statusline.mjs", [], { session_id: sid, cost: { total_api_duration_ms: apiMs }, rate_limits: { seven_day: { used_percentage: used, resets_at: rs } } });
+    weekly(SID, 96, 1000);
+    ok(usage().seven_day.used === 96, "weekly 96 % stored");
+    weekly(SID, 96, 1000);
+    weekly(SID, 3, 1000);
+    ok(usage().seven_day.used === 96, "a lower weekly value without a new response is ignored");
+    weekly(SID, 3, 2000);
+    ok(usage().seven_day.used === 3, `a lower weekly value after a new response is taken: early reset (${usage().seven_day.used})`);
+    weekly("other-session", 1, 500);
+    ok(usage().seven_day.used === 3, "the first report of another session counts as stale");
+    weekly("other-session", 96, 500);
+    ok(usage().seven_day.used === 96, "a stale report may still raise the value");
+    weekly(SID, 4, 3000);
+    ok(usage().seven_day.used === 4, "a fresh report corrects it again");
+  }
 
   // b. start
   r = t.run("autopilot.mjs", ["start", t.task, "--sid", SID]);

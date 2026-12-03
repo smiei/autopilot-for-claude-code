@@ -138,6 +138,7 @@ Only sessions that ran `/autopilot` are affected: in every other session the hoo
 ## Limits and caveats
 
 - **The threshold is approximate.** Limits are checked before each tool call, so one long answer can overshoot by a point or two.
+- **Early resets are noticed with the next API response.** A reset outside the schedule (e.g. a free one) shows up in the status line data only after some session gets a new answer. A run already paused for the weekly limit does not see it by itself: send any message in a Claude Code session, then run `autopilot resume-now`.
 - **Startup dialogs block restarts.** A new project MCP server, a model choice or a trust prompt stops a restarted session. The watchdog only notifies you. Start every new repository once yourself.
 - **Undocumented internals.** The autopilot relies on Claude Code behaviour that is not formally documented: the session registry in `~/.claude/sessions/`, `asyncRewake` waking an idle session, the status line's `rate_limits` / `prompt_cache` fields. A Claude Code update may break it. Run `npm test` after updates of this repository; watch the first pause after Claude Code updates.
 - **What has been tested:**
